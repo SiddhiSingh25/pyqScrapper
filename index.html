@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AKTU PYQ Scraper</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+
+    body {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 48px 20px;
+    }
+
+    main {
+      padding: 28px;
+      background: #fff;
+      border: 1px solid #dfe5ef;
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgb(23 32 51 / 8%);
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    .hint {
+      color: #526078;
+      line-height: 1.6;
+    }
+
+    button {
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: #2459d3;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #8795af;
+      cursor: not-allowed;
+    }
+
+    #status {
+      display: inline-block;
+      margin-left: 12px;
+      font-weight: 650;
+    }
+
+    pre {
+      min-height: 220px;
+      max-height: 55vh;
+      overflow: auto;
+      margin: 20px 0 0;
+      padding: 16px;
+      border-radius: 8px;
+      color: #e6edf7;
+      background: #111827;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>AKTU PYQ Scraper</h1>
+    <p class="hint">
+      Start the full scraper from <code>main.py</code>. It processes all configured
+      courses and requires MongoDB and valid Cloudinary credentials.
+    </p>
+    <button id="start" type="button">Start full scrape</button>
+    <span id="status" role="status" aria-live="polite">Checking status…</span>
+    <pre id="logs" aria-label="Scraper output">Waiting for output…</pre>
+  </main>
+
+  <script>
+    const startButton = document.querySelector("#start");
+    const statusElement = document.querySelector("#status");
+    const logsElement = document.querySelector("#logs");
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        const data = await response.json();
+        statusElement.textContent =
+          data.status === "failed"
+            ? `Failed (exit code ${data.exitCode})`
+            : data.status[0].toUpperCase() + data.status.slice(1);
+        startButton.disabled = data.status === "running";
+        logsElement.textContent = data.logs.length
+          ? data.logs.join("")
+          : "No output yet.";
+        logsElement.scrollTop = logsElement.scrollHeight;
+      } catch (error) {
+        statusElement.textContent = `Connection error: ${error.message}`;
+      }
+    }
+
+    startButton.addEventListener("click", async () => {
+      startButton.disabled = true;
+      statusElement.textContent = "Starting…";
+      try {
+        const response = await fetch("/api/start", { method: "POST" });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Could not start the scraper.");
+        }
+      } catch (error) {
+        statusElement.textContent = error.message;
+        startButton.disabled = false;
+        return;
+      }
+      await refreshStatus();
+    });
+
+    refreshStatus();
+    window.setInterval(refreshStatus, 2000);
+  </script>
+</body>
+</html>
