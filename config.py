@@ -5,15 +5,20 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_URL = "https://aktunotes.in"
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/pyq")
-DB_NAME = "pyq"
+MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://niya90863_db_user:H4zz0UvnhY7WVpP7@cluster0.pkrxbuc.mongodb.net/")
+DB_NAME = "pyq_finder"
 
 UPLOAD_ROOT = "uploads"
 DOWNLOAD_ROOT = "db_files"
 
-CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
-CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
-CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+
+
+
+
+
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "ythqqsbw")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "865937987794759")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "97TYY87-i2ydUw-8qILDriJJUfA")
 CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "pyq")
 
 COURSES = [
