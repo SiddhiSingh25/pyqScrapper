@@ -32,7 +32,7 @@ def configure_cloudinary():
     )
 
 
-def upload_pdf(local_path: str, public_id: str):
+def upload_pdf(local_path: str, public_id: str, timeout: int):
     configure_cloudinary()
 
     result = cloudinary.uploader.upload(
@@ -43,6 +43,7 @@ def upload_pdf(local_path: str, public_id: str):
         invalidate=True,
         use_filename=False,
         unique_filename=False,
+        timeout=timeout,
     )
 
     return {

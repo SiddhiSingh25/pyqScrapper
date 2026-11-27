@@ -12,7 +12,7 @@ def create_session():
     retry = Retry(
         total=3,
         connect=3,
-        read=3,
+        read=0,
         backoff_factor=2,
         status_forcelist=[429, 500, 502, 503, 504],
         allowed_methods=["GET"],

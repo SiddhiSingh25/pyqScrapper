@@ -19,6 +19,10 @@ Add your Cloudinary credentials to `.env`.
 python main.py
 ```
 
+Paper downloads and Cloudinary uploads run concurrently, with four workers by
+default. Set `DOWNLOAD_WORKERS` in the environment to change the worker count
+(for example, `DOWNLOAD_WORKERS=6`). Catalog discovery remains sequential.
+
 ## Run from the web page
 
 ```bash
@@ -35,7 +39,7 @@ The web server listens on this computer only.
 PDFs are stored under:
 
 ```text
-uploads/<course>/<branch>/<semester>/<subject>/<subject>_pyq.pdf
+uploads/<course>/<branch>/<semester>/<subject>/<subject>_<resource-id>_pyq.pdf
 ```
 
 MongoDB collections:
@@ -46,4 +50,6 @@ MongoDB collections:
 - `subjectOfferings`
 - `questionPapers`
 
-Each `questionPapers` document contains `localPdfPath` and `cloudinary.url`.
+Each `questionPapers` document stores course, branch, subject, offering,
+semester, resource, and optional session/batch metadata, plus the optional
+Cloudinary URL.

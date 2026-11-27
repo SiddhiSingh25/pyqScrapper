@@ -164,11 +164,8 @@ class PyqDatabase:
         subject_name,
         semester,
         resource_id,
-        local_pdf_path=None,
-        cloudinary=None,
-        year=None,
+        url=None,
         session_name=None,
-        exam_type="Regular",
         batch_id=None,
     ):
         if not resource_id:
@@ -180,26 +177,25 @@ class PyqDatabase:
             "subjectId": subject_id,
             "offeringId": offering_id,
             "subject": subject_name,
-            "subjectNorm": normalize(subject_name),
             "semester": semester,
-            "year": year,
             "session": session_name,
-            "examType": exam_type,
             "batchId": batch_id,
-            "status": "downloaded" if local_pdf_path else "pending",
+            "url": url,
             "updatedAt": now(),
         }
-
-        if local_pdf_path:
-            update["localPdfPath"] = local_pdf_path
-
-        if cloudinary:
-            update["cloudinary"] = cloudinary
 
         self.db.questionPapers.update_one(
             {"resourceId": resource_id},
             {
                 "$set": update,
+                "$unset": {
+                    "localPdfPath": "",
+                    "cloudinary": "",
+                    "subjectNorm": "",
+                    "year": "",
+                    "examType": "",
+                    "status": "",
+                },
                 "$setOnInsert": {
                     "resourceId": resource_id,
                     "createdAt": now(),

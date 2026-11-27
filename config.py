@@ -10,6 +10,9 @@ DB_NAME = "pyq_finder"
 
 UPLOAD_ROOT = "uploads"
 DOWNLOAD_ROOT = "db_files"
+DOWNLOAD_WORKERS = max(1, int(os.getenv("DOWNLOAD_WORKERS", "8")))
+DOWNLOAD_TIMEOUT = max(10, int(os.getenv("DOWNLOAD_TIMEOUT", "90")))
+CLOUDINARY_TIMEOUT = max(10, int(os.getenv("CLOUDINARY_TIMEOUT", "120")))
 
 
 
@@ -23,22 +26,22 @@ CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "pyq")
 
 COURSES = [
     {"name": "B.Tech", "slug": "btech"},
-    {"name": "M.Tech", "slug": "mtech"},
-    {"name": "B.Pharm", "slug": "bpharm"},
-    {"name": "M.Pharm", "slug": "mpharm"},
-    {"name": "BCA", "slug": "bca"},
-    {"name": "MCA", "slug": "mca"},
-    {"name": "BBA", "slug": "bba"},
-    {"name": "MBA", "slug": "mba"},
-    {"name": "B.Arch", "slug": "barch"},
-    {"name": "Integrated M.Tech", "slug": "mtech-integrated"},
-    {"name": "Integrated MBA", "slug": "mba-integrated"},
-    {"name": "Integrated MCA", "slug": "mca-integrated"},
-    {"name": "BFA", "slug": "bfa"},
-    {"name": "BFAD", "slug": "bfad"},
-    {"name": "BHMCT", "slug": "bhmct"},
-    {"name": "B.Voc", "slug": "bvoc"},
-    {"name": "MURP", "slug": "murp"},
+    # {"name": "M.Tech", "slug": "mtech"},
+    # {"name": "B.Pharm", "slug": "bpharm"},
+    # {"name": "M.Pharm", "slug": "mpharm"},
+    # {"name": "BCA", "slug": "bca"},
+    # {"name": "MCA", "slug": "mca"},
+    # {"name": "BBA", "slug": "bba"},
+    # {"name": "MBA", "slug": "mba"},
+    # {"name": "B.Arch", "slug": "barch"},
+    # {"name": "Integrated M.Tech", "slug": "mtech-integrated"},
+    # {"name": "Integrated MBA", "slug": "mba-integrated"},
+    # {"name": "Integrated MCA", "slug": "mca-integrated"},
+    # {"name": "BFA", "slug": "bfa"},
+    # {"name": "BFAD", "slug": "bfad"},
+    # {"name": "BHMCT", "slug": "bhmct"},
+    # {"name": "B.Voc", "slug": "bvoc"},
+    # {"name": "MURP", "slug": "murp"},
 ]
 
 PYQ_TITLE = "Complete Last 10 Year PYQ (2016-2026)"

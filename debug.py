@@ -1,43 +1,59 @@
-# debug_subjects.py
+from urllib.parse import urljoin, urlparse
+
+from bs4 import BeautifulSoup
+
+from config import BASE_URL
 from http_client import create_session
-from parsers import extract_subjects, extract_pyq_resource_id
 
 
-session = create_session()
-
-subjects = extract_subjects(
-    session=session,
-    course_slug="btech",
-    branch_slug="cse",
+SUBJECT_URL = (
+    "https://aktunotes.in/btech/cse/3/"
+    "computer-organization-architecture"
 )
 
-print("Total subjects:", len(subjects))
-print("Checking PYQ for first 20 subjects...\n")
 
-for subject in subjects[:20]:
-    semester = subject["semester"]
-    slug = subject["slug"]
-    subject_url = subject["url"]
+def main():
+    session = create_session()
+    response = session.get(SUBJECT_URL, timeout=(15, 45))
+    response.raise_for_status()
 
-    try:
-        resource_id = extract_pyq_resource_id(
-            session=session,
-            subject_url=subject_url,
+    soup = BeautifulSoup(response.text, "html.parser")
+    folder_name = urlparse(SUBJECT_URL).path.strip("/") + "/"
+
+    print(f"Folder: {folder_name}")
+    print(f"Page: {SUBJECT_URL}")
+    print("PYQ resources listed on the page:")
+
+    resource_count = 0
+
+    for card in soup.find_all("div", class_="p-5"):
+        category = card.find("div", class_="items-start")
+        title = card.find("h3")
+
+        if category is None or title is None:
+            continue
+        if "PYQ" not in category.get_text(" ", strip=True).upper():
+            continue
+
+        resource_count += 1
+        category_text = category.get_text(" ", strip=True).upper()
+        status = "FREE" if "FREE" in category_text else "LOCKED / PAID"
+        download_link = card.find(
+            "a",
+            href=lambda href: href and "/api/download/" in href,
         )
 
-        if resource_id:
-            print(
-                f"PYQ FOUND | Semester {semester} | {slug} | "
-                f"Resource ID: {resource_id}"
-            )
+        print(f"\n- {title.get_text(' ', strip=True)} [{status}]")
+        if download_link is not None:
+            print(f"  Resource URL: {urljoin(BASE_URL, download_link['href'])}")
         else:
-            print(
-                f"NO PYQ | Semester {semester} | {slug} | "
-                f"URL: {subject_url}"
-            )
+            print("  No direct free resource URL is listed.")
 
-    except Exception as error:
-        print(
-            f"ERROR | Semester {semester} | {slug} | "
-            f"{type(error).__name__}: {error}"
-        )
+    if resource_count == 0:
+        print("No PYQ resources were found on the page.")
+
+    print("\nNo files were downloaded and no local folders were created.")
+
+
+if __name__ == "__main__":
+    main()
