@@ -44,12 +44,9 @@ uploads/<course>/<branch>/<semester>/<subject>/<subject>_<resource-id>_pyq.pdf
 
 MongoDB collections:
 
-- `courses`
-- `branches`
-- `subjects`
-- `subjectOfferings`
-- `questionPapers`
-
-Each `questionPapers` document stores course, branch, subject, offering,
-semester, resource, and optional session/batch metadata, plus the optional
-Cloudinary URL.
+- `courses` (`name`, `shortName`)
+- `branches` (`courseId`, `name`, `shortName`)
+- `subjects` (`name`, `slug`, `aliases`)
+- `curriculums` (`courseId`, `branchId`, `subjectId`, `subjectCode`)
+- `questionPapers` (`curriculumIds`, `fileAssetId`)
+- `fileAssets` (`url`)

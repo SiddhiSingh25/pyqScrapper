@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import re
 
 from pymongo import ASCENDING, MongoClient
@@ -6,12 +5,9 @@ from pymongo import ASCENDING, MongoClient
 from config import DB_NAME, MONGO_URI
 
 
-def normalize(value: str) -> str:
-    return re.sub(r"\s+", " ", (value or "").strip()).lower()
-
-
-def now():
-    return datetime.now(timezone.utc)
+def _extract_name_words(name: str) -> list[str]:
+    words = re.findall(r"[a-zA-Z0-9]+", (name or "").lower())
+    return list(dict.fromkeys(words))
 
 
 class PyqDatabase:
@@ -21,191 +17,140 @@ class PyqDatabase:
         self._create_indexes()
 
     def _create_indexes(self):
-        self.db.courses.create_index([("slug", ASCENDING)], unique=True)
+        self.db.courses.create_index([("shortName", ASCENDING)], unique=True)
 
         self.db.branches.create_index(
-            [("courseId", ASCENDING), ("slug", ASCENDING)],
+            [("courseId", ASCENDING), ("shortName", ASCENDING)],
             unique=True,
         )
 
         self.db.subjects.create_index([("slug", ASCENDING)], unique=True)
 
-        self.db.subjectOfferings.create_index(
+        self.db.curriculums.create_index(
             [
                 ("courseId", ASCENDING),
                 ("branchId", ASCENDING),
                 ("subjectId", ASCENDING),
-                ("semester", ASCENDING),
             ],
             unique=True,
         )
 
+        self.db.fileAssets.create_index([("url", ASCENDING)], unique=True)
+
         self.db.questionPapers.create_index(
-            [("resourceId", ASCENDING)],
+            [("fileAssetId", ASCENDING)],
             unique=True,
-            sparse=True,
         )
 
     def upsert_course(self, course):
-        slug = course["slug"]
+        short_name = (course.get("shortName") or course["slug"]).upper()
 
         self.db.courses.update_one(
-            {"slug": slug},
+            {"shortName": short_name},
             {
                 "$set": {
                     "name": course["name"],
-                    "normName": normalize(course["name"]),
-                    "code": slug.upper(),
-                    "codeNorm": normalize(slug),
-                    "updatedAt": now(),
-                },
-                "$setOnInsert": {"createdAt": now()},
+                    "shortName": short_name,
+                }
             },
             upsert=True,
         )
 
-        return self.db.courses.find_one({"slug": slug})["_id"]
+        return self.db.courses.find_one({"shortName": short_name})["_id"]
 
     def upsert_branch(self, course_id, branch):
-        slug = branch["slug"]
+        short_name = (branch.get("shortName") or branch["slug"]).upper()
 
         self.db.branches.update_one(
-            {"courseId": course_id, "slug": slug},
+            {"courseId": course_id, "shortName": short_name},
             {
                 "$set": {
-                    "name": branch["name"],
-                    "normName": normalize(branch["name"]),
-                    "code": slug.upper(),
-                    "codeNorm": normalize(slug),
-                    "updatedAt": now(),
-                },
-                "$setOnInsert": {
                     "courseId": course_id,
-                    "createdAt": now(),
-                },
+                    "name": branch["name"],
+                    "shortName": short_name,
+                }
             },
             upsert=True,
         )
 
         return self.db.branches.find_one(
-            {"courseId": course_id, "slug": slug}
+            {"courseId": course_id, "shortName": short_name}
         )["_id"]
 
     def upsert_subject(self, subject):
         slug = subject["slug"]
         name = subject["name"]
-        name_norm = normalize(name)
-
-        self.db.subjects.update_one(
-            {"slug": slug},
-            {
-                "$set": {
-                    "name": name,
-                    "normName": name_norm,
-                    "searchTokens": sorted(set(name_norm.split())),
-                    "updatedAt": now(),
-                },
-                "$setOnInsert": {"createdAt": now()},
-            },
-            upsert=True,
+        aliases = list(
+            dict.fromkeys(
+                [
+                    *(subject.get("aliases") or []),
+                    *_extract_name_words(name),
+                ]
+            )
         )
-
-        return self.db.subjects.find_one({"slug": slug})["_id"]
-
-    def upsert_offering(
-        self,
-        course_id,
-        branch_id,
-        subject_id,
-        semester,
-        subject_code=None,
-    ):
-        self.db.subjectOfferings.update_one(
-            {
-                "courseId": course_id,
-                "branchId": branch_id,
-                "subjectId": subject_id,
-                "semester": semester,
-            },
-            {
-                "$set": {
-                    "subjectCode": subject_code,
-                    "subjectCodeNorm": normalize(subject_code)
-                    if subject_code
-                    else None,
-                    "updatedAt": now(),
-                },
-                "$setOnInsert": {
-                    "courseId": course_id,
-                    "branchId": branch_id,
-                    "subjectId": subject_id,
-                    "semester": semester,
-                    "createdAt": now(),
-                },
-            },
-            upsert=True,
-        )
-
-        return self.db.subjectOfferings.find_one(
-            {
-                "courseId": course_id,
-                "branchId": branch_id,
-                "subjectId": subject_id,
-                "semester": semester,
-            }
-        )["_id"]
-
-    def upsert_question_paper(
-        self,
-        course_id,
-        branch_id,
-        subject_id,
-        offering_id,
-        subject_name,
-        semester,
-        resource_id,
-        url=None,
-        session_name=None,
-        batch_id=None,
-    ):
-        if not resource_id:
-            return None
 
         update = {
+            "$set": {
+                "name": name,
+                "slug": slug,
+            }
+        }
+        if aliases:
+            update["$addToSet"] = {"aliases": {"$each": aliases}}
+        else:
+            update["$setOnInsert"] = {"aliases": []}
+
+        self.db.subjects.update_one({"slug": slug}, update, upsert=True)
+        return self.db.subjects.find_one({"slug": slug})["_id"]
+
+    def upsert_curriculum(
+        self,
+        course_id,
+        subject_id,
+        branch_id=None,
+        subject_code=None,
+    ):
+        query = {
             "courseId": course_id,
             "branchId": branch_id,
             "subjectId": subject_id,
-            "offeringId": offering_id,
-            "subject": subject_name,
-            "semester": semester,
-            "session": session_name,
-            "batchId": batch_id,
-            "url": url,
-            "updatedAt": now(),
         }
+        update = {"$set": dict(query)}
+        if subject_code is not None:
+            update["$set"]["subjectCode"] = subject_code
+        else:
+            update["$setOnInsert"] = {"subjectCode": None}
+
+        self.db.curriculums.update_one(query, update, upsert=True)
+        return self.db.curriculums.find_one(query)["_id"]
+
+    def upsert_file_asset(self, url):
+        if not url:
+            return None
+
+        self.db.fileAssets.update_one(
+            {"url": url},
+            {"$set": {"url": url}},
+            upsert=True,
+        )
+
+        return self.db.fileAssets.find_one({"url": url})["_id"]
+
+    def upsert_question_paper(self, curriculum_id, file_asset_id):
+        if not curriculum_id or not file_asset_id:
+            return None
 
         self.db.questionPapers.update_one(
-            {"resourceId": resource_id},
+            {"fileAssetId": file_asset_id},
             {
-                "$set": update,
-                "$unset": {
-                    "localPdfPath": "",
-                    "cloudinary": "",
-                    "subjectNorm": "",
-                    "year": "",
-                    "examType": "",
-                    "status": "",
-                },
-                "$setOnInsert": {
-                    "resourceId": resource_id,
-                    "createdAt": now(),
-                },
+                "$set": {"fileAssetId": file_asset_id},
+                "$addToSet": {"curriculumIds": curriculum_id},
             },
             upsert=True,
         )
 
         return self.db.questionPapers.find_one(
-            {"resourceId": resource_id}
+            {"fileAssetId": file_asset_id}
         )["_id"]
 
     def close(self):

@@ -46,7 +46,7 @@ def _persist_completed_downloads(pending, database, wait_for_first=False):
                 if (
                     not stored
                     or stored.get("skipped")
-                    or not stored.get("cloudinary")
+                    or not (stored.get("files") or stored.get("cloudinary"))
                 ):
                     print(
                         f"      Not saved to database: {task['resource_id']} "
@@ -63,22 +63,28 @@ def _persist_completed_downloads(pending, database, wait_for_first=False):
                 )
                 continue
 
-            database.upsert_question_paper(
-                course_id=task["course_id"],
-                branch_id=task["branch_id"],
-                subject_id=task["subject_id"],
-                offering_id=task["offering_id"],
-                subject_name=task["subject_name"],
-                semester=task["semester"],
-                resource_id=task["resource_id"],
-                url=(stored.get("cloudinary") or {}).get("url"),
-            )
+            files = stored.get("files") or [stored]
+            for file_entry in files:
+                url = (file_entry.get("cloudinary") or {}).get("url")
+                file_asset_id = database.upsert_file_asset(url)
+                if not file_asset_id:
+                    print(
+                        f"      Not saved to database: {task['resource_id']} "
+                        f"(missing Cloudinary URL)",
+                        flush=True,
+                    )
+                    continue
 
-            print(
-                f"      Saved: {task['subject_slug']} "
-                f"({task['resource_id']}) -> {stored['localPdfPath']}",
-                flush=True,
-            )
+                database.upsert_question_paper(
+                    curriculum_id=task["curriculum_id"],
+                    file_asset_id=file_asset_id,
+                )
+
+                print(
+                    f"      Saved: {task['subject_slug']} "
+                    f"({task['resource_id']}) -> {file_entry['localPdfPath']}",
+                    flush=True,
+                )
 
         if wait_for_first:
             return
@@ -147,12 +153,11 @@ def main():
                             }
                         )
 
-                        offering_id = database.upsert_offering(
+                        curriculum_id = database.upsert_curriculum(
                             course_id=course_id,
                             branch_id=branch_id,
                             subject_id=subject_id,
                             subject_code=subject_code,
-                            semester=subject["semester"],
                         )
 
                         print(
@@ -185,11 +190,7 @@ def main():
 
                         for resource_id in resource_ids:
                             task = {
-                                "course_id": course_id,
-                                "branch_id": branch_id,
-                                "subject_id": subject_id,
-                                "offering_id": offering_id,
-                                "subject_name": subject_name,
+                                "curriculum_id": curriculum_id,
                                 "semester": subject["semester"],
                                 "resource_id": resource_id,
                                 "course_slug": course["slug"],
